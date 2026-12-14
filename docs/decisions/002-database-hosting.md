@@ -1,6 +1,6 @@
 # 002. Host the database on Supabase
 
-**Date:** 2026-11-05 · **Status:** Accepted · **Issue:** #17, #53 (TLS, 2026-11-11)
+**Date:** 2026-11-05 · **Status:** Accepted · **Issue:** #17, #53 (TLS, 2026-11-11), #137 (preview database stopped, 2026-12-14)
 **Deciders:** Ziqi (Odie) Yang, Yunhong Huang
 
 ## Context
@@ -75,3 +75,11 @@ With `-CAfile` this ends with "Verify return code: 0 (ok)"; without it, "Verify 
 ### Consequences
 - Someone on the network path between Vercel and Supabase can no longer read or change queries unless they hold a certificate for the pooler's host name issued under Supabase's root.
 - The Database workflow doesn't go through `src/server/db.ts`. `prisma migrate deploy` and `psql` default to `sslmode=prefer`: they use TLS, which "Enforce SSL" now requires, but don't verify the certificate. Verifying there too needs the root as a file and `sslmode=verify-full&sslrootcert=...` in those secrets; that's left for a follow-up.
+
+## Preview database stopped
+Added 2026-12-14 for #137.
+
+- sprintproof-preview has been stopped since 2026-12-04: its pooler answers "tenant/user not found", while sprintproof-prod keeps working. We aren't bringing it back, so the app runs on sprintproof-prod alone.
+- The Database workflow now migrates and pings production only. Until then every migration ran on preview first, so one that failed there never reached production. Now the only run before production is CI's E2E job, which applies every migration to an empty PostgreSQL 17 database. A migration that only fails on existing rows (a unique index over duplicates, a `NOT NULL` column without a default) can fail on production first; `tests/integration/migrations/` shows how to rerun one on stored rows.
+- PR previews still deploy with Vercel Preview's `DATABASE_URL`, which points at the stopped project, so pages that read data fail there.
+- Nothing reads the GitHub `preview` environment's `DATABASE_URL` secret or the local `SUPABASE_PREVIEW_DB_*` variables any more.
