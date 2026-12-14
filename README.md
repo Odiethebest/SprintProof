@@ -271,7 +271,7 @@ The OAuth scopes we request, and why, are recorded in [`docs/decisions/`](docs/d
 
 | Environment | Trigger | Database and env vars |
 |---|---|---|
-| Preview | Every pull request (Vercel preview deployment) | Separate preview database |
+| Preview | Every pull request (Vercel preview deployment) | None since Dec 4, 2026: the preview database (sprintproof-preview) is stopped, so pages that read data fail on previews (#137) |
 | Production | Every push to `main` (Vercel production deployment). CI runs at the same time and doesn't hold the deployment back; the Database workflow's smoke test then checks that production serves the new commit | Production database |
 
 See [`docs/architecture.md`](docs/architecture.md) for details.
@@ -286,20 +286,21 @@ While `DATABASE_CA_CERT` holds anything other than PEM certificates, or while `D
 
 ### Database migrations
 
-After every push to `main`, the Database workflow (`database.yml`) runs `prisma migrate deploy` on the preview database, then on production, so a migration that fails on preview never reaches production. Each job reads a `DATABASE_URL` secret from the GitHub environment named after its database, `preview` or `production`. Both secrets are set (since Nov 11, 2026), and both environments accept only protected branches, so a workflow on any other branch can't read them. A job whose environment has no secret adds a notice to the run and skips instead of failing.
+After every push to `main`, the Database workflow (`database.yml`) runs `prisma migrate deploy` on the production database. It reads the `DATABASE_URL` secret from the GitHub environment `production` (set since Nov 11, 2026), which accepts only protected branches, so a workflow on any other branch can't read it. Without the secret, the job adds a notice to the run and skips instead of failing.
 
-To replace a secret, for example after a database password change (repo admin, from a checkout of the repo):
+Until Dec 2026 the workflow migrated the preview database first, so a migration that failed there never reached production. The preview database (sprintproof-preview) has been stopped since Dec 4, 2026, and the workflow no longer touches it (#137). A migration now reaches production without a preview run first: the only earlier run is CI's E2E job, which applies every migration to an empty PostgreSQL 17 database.
+
+To replace the secret, for example after a database password change (repo admin, from a checkout of the repo):
 
 ```bash
-gh secret set DATABASE_URL --env preview       # paste the value at the prompt; it isn't echoed
-gh secret set DATABASE_URL --env production
+gh secret set DATABASE_URL --env production   # paste the value at the prompt; it isn't echoed
 ```
 
-Each value is that project's Session pooler URI (Supabase → Connect → Session pooler, port 5432) with the password filled in ([decision 002](docs/decisions/002-database-hosting.md)). Then re-run the latest Database run on `main` (Actions → Database → Re-run all jobs), or wait for the next push.
+The value is the project's Session pooler URI (Supabase → Connect → Session pooler, port 5432) with the password filled in ([decision 002](docs/decisions/002-database-hosting.md)). Then re-run the latest Database run on `main` (Actions → Database → Re-run all jobs), or wait for the next push.
 
 After the migrations, a smoke test polls `https://sprintproof.vercel.app/api/health` every 15 seconds for up to 10 minutes. It passes once production answers `"status": "ok"` with the pushed commit, or with a later commit that includes it, which shows that Vercel deployed it and that production reaches its database. Otherwise it fails with the last answer it got. `GET /api/health` is public and returns no team data: it runs `SELECT 1` and returns `{ "status": "ok", "commit": "<deployed Git SHA>" }` (`commit` is `null` outside Vercel), or 503 `DATABASE_UNAVAILABLE`.
 
-Supabase pauses a free project after about a week of low activity. To keep both awake, the Database workflow runs `SELECT 1` on both databases daily with those secrets, and the production guard checks production's `/api/health` daily, which needs no secret.
+Supabase pauses a free project after about a week of low activity. To keep production awake, the Database workflow runs `SELECT 1` on it daily with that secret, and the production guard checks production's `/api/health` daily, which needs no secret.
 
 ### Continuous integration
 
@@ -313,7 +314,7 @@ Supabase pauses a free project after about a week of low activity. To keep both 
 | Dependency review | `dependency-review.yml` | Every PR | Fails if the PR adds a dependency with a high or critical advisory |
 | CodeQL | `codeql.yml` | Every PR, push to `main`, weekly | Code scanning for JavaScript and TypeScript; results under Security → Code scanning |
 | Production guard | `production-guard.yml` | Push to `main`, daily, manual | Fails if production's `/api/auth/providers` offers the test sign-in provider (`E2E_TEST_AUTH`). Daily and manual runs also fail unless production's `/api/health` answers ok, which keeps the production database awake. Not run on PRs, so a production outage doesn't block them |
-| Database | `database.yml` | Push to `main`, daily, manual | After a push: `prisma migrate deploy` on the preview database, then production, then the production smoke test. Daily and manual: `SELECT 1` on both databases. Jobs without their environment's `DATABASE_URL` secret skip with a notice. See [Database migrations](#database-migrations) |
+| Database | `database.yml` | Push to `main`, daily, manual | After a push: `prisma migrate deploy` on the production database, then the production smoke test. Daily and manual: `SELECT 1` on the production database. Without the `production` environment's `DATABASE_URL` secret, jobs skip with a notice. The stopped preview database isn't touched (#137). See [Database migrations](#database-migrations) |
 
 ---
 
