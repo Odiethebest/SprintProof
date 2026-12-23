@@ -35,7 +35,7 @@ Show facts, not judgments. The app displays counts and whether requirements are 
 | Area | Choice | Version |
 | --- | --- | --- |
 | Runtime | Node.js | 20 LTS or later |
-| Framework | Next.js, App Router | 16.4 |
+| Framework | Next.js, App Router | 16.5 |
 | UI | React | 19.3 |
 | Language | TypeScript, `strict: true` | 5.9 |
 | Styling | Tailwind CSS (tokens from `DESIGN.md`) | 4.3 |
@@ -434,3 +434,4 @@ Standups, planning notes and retros for our own team are recorded in SprintProof
 | 2026-11-11 | Ziqi (Odie) Yang | §1 Peer feedback: one entry per author, teammate and sprint while the retro is open, under `SPRINT_RETRO_LOCK`; an author reads back only their own entries; the instructor list answers 404 to everyone else (PRD R7 and US-9, README). §4 Peer feedback: the repository is the only reader and sends no Pusher event. §2 Retro, Review, `PeerFeedbackForm` and `ExportButton`: the form's states, the review card's entries and the instructor export's feedback section. Architecture tree lists the peer feedback routes, `lib/peer-feedback/`, `repositories/peer-feedback.ts` and `server/peer-feedback-response.ts` (#14) | Issue #14: private peer feedback for instructors. The form says "You can edit it until the retro closes", which needs the author's own text, so R7 now names that one exception |
 | 2026-11-11 | Ziqi (Odie) Yang | §1 Repository connection: a repository is pending until a `ping` signed with the team's own secret verifies the team, only a verified team's deliveries count, and names match ignoring case only, never as a LIKE pattern; §2 Settings: "Waiting for GitHub's ping", then "Connected"; §2 Onboarding flow and §4 Webhooks: pending teams' secrets are tried for a ping, the server-wide secret never verifies one; architecture tree: the webhook route, `lib/github/` (`findSigningTeamId`) and `tests/integration/migrations/` (#117) | Issue #117, decision 007 from #78: the first team to claim a repository got it, so another team could lock the real one out and receive its deliveries |
 | 2026-12-14 | Ziqi (Odie) Yang | §1 Red checkpoint step 3: the developer makes the `test(...)` commit or explicitly asks the AI to, matching §3 and CLAUDE.md step 3 | HW3 report §5: §1 said "Don't run `git commit`" while §3 and CLAUDE.md let the developer ask, so the rules disagreed on AI commits |
+| 2026-12-23 | Ziqi (Odie) Yang | Tech stack table: Next.js 16.4 → 16.5 (16.5.3, with `eslint-config-next`) | npm audit: `next` 16.4.3 had moderate advisories fixed in 16.5.3, and `next dev` stopped at start to report them |
