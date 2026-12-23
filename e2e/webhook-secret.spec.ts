@@ -85,9 +85,13 @@ test.describe("Webhook secret", () => {
     // Assert: shown masked, with its last 4 characters
     const card = page.getByRole("region", { name: "Repository" });
     const masked = card.getByTestId("webhook-secret-masked");
+    // The webhook URL's Copy has its own status region in the card (#130).
+    const secretStatus = card
+      .getByRole("status")
+      .filter({ hasText: "Webhook secret" });
     await expect(masked).toHaveText(`••••••••${secret.slice(-4)}`);
     await expect(card).not.toContainText(secret);
-    await expect(card.getByRole("status")).toHaveText("Webhook secret copied.");
+    await expect(secretStatus).toHaveText("Webhook secret copied.");
     await expectNoBlockingViolations(page);
 
     // Assert: GitHub's deliveries verify with the team's secret, not the server's
@@ -122,7 +126,7 @@ test.describe("Webhook secret", () => {
     await expect(dialog).toBeHidden();
     await expect(masked).not.toHaveText(`••••••••${secret.slice(-4)}`);
     await expect(rotate).toBeFocused();
-    await expect(card.getByRole("status")).toHaveText(
+    await expect(secretStatus).toHaveText(
       "Webhook secret rotated. Paste the new one into GitHub."
     );
 

@@ -3,6 +3,7 @@ import {
   WebhookSecretField,
   type WebhookSecretView,
 } from "@/components/teams/webhook-secret-field";
+import { WebhookUrlField } from "@/components/teams/webhook-url-field";
 
 export interface WebhookDeliveryView {
   event: string;
@@ -83,14 +84,7 @@ export function RepositoryCard({
 
       {isLead && webhookUrl && (
         <div className="flex flex-col gap-4 border-t border-border pt-4">
-          <div className="flex flex-col gap-1.5">
-            <span className="text-xs font-medium text-text">Webhook URL</span>
-            <div className="flex items-center justify-between gap-2 rounded-md border border-border bg-canvas px-3 py-2">
-              <span className="truncate font-mono text-xs select-all">
-                {webhookUrl}
-              </span>
-            </div>
-          </div>
+          <WebhookUrlField webhookUrl={webhookUrl} />
 
           <div className="flex flex-col gap-1 text-xs text-text-muted">
             <span className="font-medium text-text">Subscribed events</span>

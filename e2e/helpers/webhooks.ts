@@ -58,3 +58,23 @@ export async function copyWebhookSecret(
   expect(secret).toMatch(/^[0-9a-f]{64}$/);
   return secret;
 }
+
+// Copies the webhook URL the way a lead does before pasting it into GitHub's
+// Payload URL: "Copy webhook URL" in Settings → Repository (#130).
+export async function copyWebhookUrl(
+  page: Page,
+  teamId: string
+): Promise<string> {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto(`/teams/${teamId}/settings`);
+  await page
+    .getByRole("region", { name: "Repository" })
+    .getByRole("button", { name: "Copy webhook URL", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Copied webhook URL", exact: true })
+  ).toBeVisible();
+  const url = await page.evaluate(() => navigator.clipboard.readText());
+  expect(new URL(url).pathname).toBe("/api/webhooks/github");
+  return url;
+}
