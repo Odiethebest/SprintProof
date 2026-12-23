@@ -4,7 +4,11 @@ import AxeBuilder from "@axe-core/playwright";
 import { signInAsTestUser, type TestUser } from "./helpers/auth";
 import { COURSE_STAFF } from "./helpers/course-staff";
 import { isoDate } from "./helpers/teams";
-import { copyWebhookSecret, deliverWebhook } from "./helpers/webhooks";
+import {
+  copyWebhookSecret,
+  copyWebhookUrl,
+  deliverWebhook,
+} from "./helpers/webhooks";
 
 // Needs the dev server started with E2E_TEST_AUTH=true, AUTH_SECRET and DATABASE_URL.
 // Data stays in the database between runs, so every team gets its own repo.
@@ -108,13 +112,11 @@ test.describe("Onboarding", () => {
     // Act: the lead copies the webhook URL and secret into GitHub, following
     // the setup steps
     const secret = await copyWebhookSecret(page, teamId);
+    const webhookUrl = await copyWebhookUrl(page, teamId);
     const repository = page.getByRole("region", { name: "Repository" });
     // Pending until GitHub's ping arrives (decision 007, #117).
     const connection = repository.getByTestId("repository-connection");
     await expect(connection).toHaveText("Waiting for GitHub's ping");
-    const webhookUrl =
-      (await repository.getByText(/\/api\/webhooks\/github$/).textContent()) ??
-      "";
     await repository.getByText("Webhook setup steps").click();
     await expect(
       repository.getByText("Paste the Webhook URL into Payload URL.")
@@ -470,6 +472,50 @@ test.describe("Onboarding", () => {
     await expect(
       repositorySection.getByText("Webhook setup steps")
     ).toBeVisible();
+    await expectNoBlockingViolations(page);
+  });
+
+  // #130: "Copy" next to the webhook URL, like the invite links and the
+  // secret (AGENTS.md §2 Settings), so the lead doesn't select it by hand.
+  test("the lead copies the webhook URL with the keyboard", async ({
+    page,
+  }) => {
+    // Arrange
+    await page
+      .context()
+      .grantPermissions(["clipboard-read", "clipboard-write"]);
+    await signInAsTestUser(page, LEAD);
+    await createTeam(page, "Webhook URL Team");
+    const repository = page.getByRole("region", { name: "Repository" });
+    const shownUrl = await repository
+      .getByText(/\/api\/webhooks\/github$/)
+      .textContent();
+
+    // Act: Shift+Tab from the secret's Copy button reaches the URL's, and
+    // Enter presses it
+    await repository
+      .getByRole("button", { name: "Copy webhook secret", exact: true })
+      .focus();
+    await page.keyboard.press("Shift+Tab");
+    await expect(
+      repository.getByRole("button", { name: "Copy webhook URL", exact: true })
+    ).toBeFocused();
+    await page.keyboard.press("Enter");
+
+    // Assert: the button says "Copied" and keeps focus, the URL shown is on
+    // the clipboard, and the copy is announced politely
+    await expect(
+      repository.getByRole("button", {
+        name: "Copied webhook URL",
+        exact: true,
+      })
+    ).toBeFocused();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+      shownUrl
+    );
+    await expect(
+      repository.getByRole("status").filter({ hasText: "Webhook URL" })
+    ).toHaveText("Webhook URL copied.");
     await expectNoBlockingViolations(page);
   });
 
