@@ -156,7 +156,6 @@ sprintproof/
 │   │   ├── db.ts                     # single Prisma client, TLS verified with DATABASE_CA_CERT
 │   │   ├── repositories/             # all database reads/writes
 │   │   ├── auth.ts                   # session helpers, requireTeamRole(), requireInviteAccess()
-│   │   ├── github-client.ts          # Octokit wrapper
 │   │   └── realtime.ts               # Pusher trigger wrapper
 │   └── types/
 ├── tests/
@@ -177,7 +176,7 @@ sprintproof/
 
 ### Prerequisites
 
-- Node.js 20 or later
+- Node.js 22.12 or later (CI runs 22)
 - A PostgreSQL database (local, or a free hosted one such as Neon or Supabase)
 - A GitHub OAuth App ([GitHub → Settings → Developer settings → OAuth Apps](https://github.com/settings/developers)) with callback URL `http://localhost:3000/api/auth/callback/github`
 - Docker, to run [Soketi](https://docs.soketi.app/), a Pusher-compatible server, for live updates in development and in the E2E tests
