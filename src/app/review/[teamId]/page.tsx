@@ -24,7 +24,10 @@ import {
   type SprintRecord,
 } from "@/lib/sprints";
 import { groupStandupsByDay } from "@/lib/standups/group-standups";
-import { buildSprintSummary } from "@/lib/stats/sprint-summary";
+import {
+  buildSprintSummary,
+  type SummaryMemberInput,
+} from "@/lib/stats/sprint-summary";
 import { REVIEW_ROLES } from "@/lib/teams/team-pages";
 import { PageHeader } from "@/components/layout/page-header";
 import { PageLoading } from "@/components/layout/page-loading";
@@ -327,9 +330,10 @@ async function SprintReview({
   const timeZone = team.timezone;
   const window = getSprintWindow({ sprint, timeZone });
   const audience = getExportAudience({ role });
-  const members: FeedbackMember[] = memberships.map(
+  const members: SummaryMemberInput[] = memberships.map(
     ({ role: memberRole, user }) => ({
       userId: user.id,
+      githubId: user.githubId,
       name: user.name,
       githubLogin: user.githubLogin,
       role: memberRole,

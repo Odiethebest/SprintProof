@@ -33,6 +33,7 @@ export interface Sprint {
 
 export interface Member {
   userId: string;
+  githubId: string;
   githubLogin: string | null;
 }
 
@@ -48,6 +49,7 @@ export interface Activity {
   id: string;
   type: ActivityType;
   actorLogin: string;
+  actorGithubId: string | null;
   prNumber?: number | null;
   prAuthorLogin?: string | null;
   createdAt: Date;
@@ -84,7 +86,9 @@ interface FindReviewedPrsOptions {
 
 // Counting rule: reviews count once per PR, inside the sprint, on someone
 // else's PR; bots are ignored (AGENTS.md §1, R3, R4). attributeActivities()
-// matches logins to members, the same way as for commits and PRs.
+// matches GitHub accounts to members, the same way as for commits and PRs. One
+// payload carries both the reviewer's and the PR author's login, so comparing
+// those two stays right after either account is renamed.
 function findReviewedPrs({
   sprint,
   timeZone,

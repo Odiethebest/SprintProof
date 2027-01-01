@@ -256,6 +256,12 @@ model Activity {
   teamId        String       @map("team_id")
   type          ActivityType
   actorLogin    String       @map("actor_login")
+  // GitHub's numeric id of the account, as in User.githubId. It decides whose
+  // activity this is; the login can be renamed and taken by someone else
+  // (decision 009). Null when GitHub sent no id: a commit someone other than
+  // its author pushed, or activity from before the column that no member's
+  // login matched. Those count by login.
+  actorGithubId String?      @map("actor_github_id")
   prNumber      Int?         @map("pr_number")
   prAuthorLogin String?      @map("pr_author_login")
   sha           String?

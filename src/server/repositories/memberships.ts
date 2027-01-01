@@ -46,7 +46,13 @@ export async function listTeamMembers({ teamId }: { teamId: string }) {
     select: {
       role: true,
       user: {
-        select: { id: true, name: true, githubLogin: true, avatarUrl: true },
+        select: {
+          id: true,
+          name: true,
+          githubId: true,
+          githubLogin: true,
+          avatarUrl: true,
+        },
       },
     },
   });

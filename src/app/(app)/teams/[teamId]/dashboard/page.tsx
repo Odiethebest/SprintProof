@@ -213,6 +213,7 @@ async function SprintDashboard({
     );
   const members = contributors.map(({ user }) => ({
     userId: user.id,
+    githubId: user.githubId,
     githubLogin: user.githubLogin,
   }));
   const statuses = computeRequirementStatus({
@@ -234,6 +235,7 @@ async function SprintDashboard({
       id: activity.id,
       type: activity.type,
       actorLogin: activity.actorLogin,
+      actorGithubId: activity.actorGithubId,
       prNumber: activity.prNumber,
       prAuthorLogin: activity.prAuthorLogin,
       createdAt: activity.occurredAt,

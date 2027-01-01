@@ -72,6 +72,7 @@ async function handleGet(request: Request, { params }: Context) {
     members: memberships.map(({ role, user }) => ({
       userId: user.id,
       name: user.name,
+      githubId: user.githubId,
       githubLogin: user.githubLogin,
       role,
     })),

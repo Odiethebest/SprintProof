@@ -25,6 +25,7 @@ export type SummarySprintInput = Pick<
 
 export interface SummaryMemberInput {
   userId: string;
+  githubId: string;
   name: string | null;
   githubLogin: string | null;
   role: TeamRole;
@@ -39,7 +40,8 @@ export interface BuildSprintSummaryOptions {
   now: Date;
 }
 
-export interface MemberSummary extends SummaryMemberInput {
+// The GitHub id is only for matching activity; the summary doesn't return it.
+export interface MemberSummary extends Omit<SummaryMemberInput, "githubId"> {
   commits: number;
   pullRequests: number;
   standups: Omit<RequirementProgress, "status"> & {
@@ -74,8 +76,9 @@ export function buildSprintSummary({
 }: BuildSprintSummaryOptions): SprintSummary {
   // Instructors read the summary but have no requirements of their own.
   const contributors = members.filter(({ role }) => role !== "INSTRUCTOR");
-  const logins = contributors.map(({ userId, githubLogin }) => ({
+  const logins = contributors.map(({ userId, githubId, githubLogin }) => ({
     userId,
+    githubId,
     githubLogin,
   }));
   const statuses = computeRequirementStatus({
@@ -93,6 +96,7 @@ export function buildSprintSummary({
       id: activity.id,
       type: activity.type,
       actorLogin: activity.actorLogin,
+      actorGithubId: activity.actorGithubId,
       prNumber: activity.prNumber,
       prAuthorLogin: activity.prAuthorLogin,
       createdAt: activity.occurredAt,

@@ -6,6 +6,9 @@ export type ReviewState = "APPROVED" | "CHANGES_REQUESTED" | "COMMENTED";
 export interface MappedActivity {
   type: "COMMIT" | "PR_OPENED" | "PR_MERGED" | "REVIEW";
   actorLogin: string;
+  // GitHub's numeric user id as text, like User.githubId. Null when the payload
+  // doesn't say: the activity then counts by login (decision 009).
+  actorGithubId: string | null;
   prNumber: number | null;
   prAuthorLogin: string | null;
   sha: string | null;
@@ -36,7 +39,19 @@ const repositorySchema = z.object({
 
 // Each schema lists only the fields we store, so GitHub adding fields never breaks a delivery.
 const timestampSchema = z.iso.datetime({ offset: true });
-const accountSchema = z.object({ login: z.string().min(1) });
+// GitHub always sends an account's id. Without a usable one the activity is
+// still stored and counts by login, since a redelivery would carry the same.
+const githubIdSchema = z
+  .number()
+  .int()
+  .positive()
+  .transform(String)
+  .nullable()
+  .catch(null);
+const accountSchema = z.object({
+  login: z.string().min(1),
+  id: githubIdSchema,
+});
 const prNumberSchema = z.number().int().positive();
 const actionSchema = z.object({ action: z.string() });
 // PostgreSQL text can't store NUL. User text is rejected with 400 (noNul), but a
@@ -54,6 +69,7 @@ const usernameSchema = z.string().min(1).nullish();
 // as it did before #114 rather than being rejected, which would drop its commits.
 const pushSchema = z.object({
   ref: z.string().nullish(),
+  sender: accountSchema.nullable().catch(null),
   repository: z.object({ default_branch: z.string().nullish() }).nullish(),
   commits: z.array(
     z.object({
@@ -206,6 +222,23 @@ function toPushCommitKey(commit: PushCommit): string | null {
   });
 }
 
+// A commit's author has a login in the payload but no id. When the author is
+// the one who pushed, the sender is the same account and has one. Anyone
+// else's commit keeps only its login: a stored login may be out of date, so
+// looking the id up by it could credit the wrong account for good.
+function findCommitAuthorId({
+  authorLogin,
+  sender,
+}: {
+  authorLogin: string;
+  sender: PushPayload["sender"];
+}): string | null {
+  if (sender?.login.toLowerCase() !== authorLogin.toLowerCase()) {
+    return null;
+  }
+  return sender.id;
+}
+
 function mapPush({ payload }: { payload: unknown }): WebhookMapping {
   const parsed = pushSchema.safeParse(payload);
   if (!parsed.success) {
@@ -227,6 +260,10 @@ function mapPush({ payload }: { payload: unknown }): WebhookMapping {
       {
         type: "COMMIT",
         actorLogin: authorLogin,
+        actorGithubId: findCommitAuthorId({
+          authorLogin,
+          sender: parsed.data.sender,
+        }),
         prNumber: null,
         prAuthorLogin: null,
         sha: commit.id,
@@ -258,6 +295,7 @@ function mapOpenedPullRequest({
     {
       type: "PR_OPENED",
       actorLogin: pr.user.login,
+      actorGithubId: pr.user.id,
       prNumber: pr.number,
       prAuthorLogin: pr.user.login,
       sha: null,
@@ -295,6 +333,7 @@ function mapClosedPullRequest({
     {
       type: "PR_MERGED",
       actorLogin: pr.merged_by.login,
+      actorGithubId: pr.merged_by.id,
       prNumber: pr.number,
       prAuthorLogin: pr.user.login,
       sha: null,
@@ -344,6 +383,7 @@ function mapReview({ payload }: { payload: unknown }): WebhookMapping {
     {
       type: "REVIEW",
       actorLogin: review.user.login,
+      actorGithubId: review.user.id,
       prNumber: pr.number,
       prAuthorLogin: pr.user.login,
       sha: null,
