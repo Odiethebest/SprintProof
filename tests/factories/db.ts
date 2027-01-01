@@ -109,6 +109,7 @@ export async function insertActivity(input: {
   teamId: string;
   type: ActivityType;
   actorLogin: string;
+  actorGithubId?: string | null;
   prNumber?: number | null;
   prAuthorLogin?: string | null;
   sha?: string | null;

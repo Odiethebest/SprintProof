@@ -52,6 +52,7 @@ describe("activities repository", () => {
           {
             type: "REVIEW",
             actorLogin: "bob",
+            actorGithubId: null,
             prNumber: 12,
             prAuthorLogin: "alice",
             sha: null,
@@ -63,6 +64,7 @@ describe("activities repository", () => {
           {
             type: "COMMIT",
             actorLogin: "alice",
+            actorGithubId: null,
             prNumber: null,
             prAuthorLogin: null,
             sha: "sha-1",
@@ -198,7 +200,9 @@ describe("activities repository", () => {
       const counts = countMemberActivity({
         sprint: { startDate: "2026-10-29", endDate: "2026-11-04" },
         timeZone: "America/Los_Angeles",
-        members: [{ userId: "alice-id", githubLogin: "alice" }],
+        members: [
+          { userId: "alice-id", githubId: "2001", githubLogin: "alice" },
+        ],
         activities: await listTeamActivities({
           teamId: team.id,
           from: new Date("2026-10-29T07:00:00.000Z"),
@@ -283,6 +287,7 @@ describe("activities repository", () => {
         teamId: team.id,
         type: "REVIEW",
         actorLogin: "bob",
+        actorGithubId: "2002",
         prNumber: 12,
         prAuthorLogin: "alice",
         sha: null,
@@ -304,6 +309,7 @@ describe("activities repository", () => {
           id: stored.id,
           type: "REVIEW",
           actorLogin: "bob",
+          actorGithubId: "2002",
           prNumber: 12,
           prAuthorLogin: "alice",
           sha: null,

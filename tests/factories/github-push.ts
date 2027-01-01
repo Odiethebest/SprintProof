@@ -84,11 +84,14 @@ export function createPushPayload({
   ref,
   defaultBranch = "main",
   commits,
+  sender = { login: "alice" },
 }: {
   ref: string;
   defaultBranch?: string;
   // Any commit object, so a test can leave out a field GitHub sends.
   commits: object[];
+  // Who pushed. GitHub always sends the id; a commit's author only has a login.
+  sender?: { login: string; id?: unknown };
 }) {
   return {
     ref,
@@ -99,7 +102,7 @@ export function createPushPayload({
       default_branch: defaultBranch,
     },
     pusher: { name: "alice" },
-    sender: { login: "alice" },
+    sender,
     commits,
   };
 }

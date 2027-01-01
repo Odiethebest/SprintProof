@@ -14,6 +14,8 @@ export function createActivity(overrides: Partial<Activity> = {}): Activity {
     id: `activity-${id}`,
     type: "REVIEW",
     actorLogin: "user1",
+    // Stored without a GitHub id, so it counts by login.
+    actorGithubId: null,
     prNumber: 101,
     prAuthorLogin: "someone-else",
     createdAt: new Date("2026-10-30T17:00:00Z"),
@@ -31,6 +33,8 @@ export function createActivityRecord(
     id: `activity-${id}`,
     type: "COMMIT",
     actorLogin: "user1",
+    // Stored without a GitHub id, so it counts by login.
+    actorGithubId: null,
     prNumber: null,
     prAuthorLogin: null,
     sha: `sha-${id}`,
@@ -50,6 +54,8 @@ export function createMappedActivity(
   return {
     type: "COMMIT",
     actorLogin: "user1",
+    // Stored without a GitHub id, so it counts by login.
+    actorGithubId: null,
     prNumber: null,
     prAuthorLogin: null,
     sha: `sha-${id}`,

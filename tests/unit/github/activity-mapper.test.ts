@@ -97,6 +97,7 @@ describe("mapWebhookToActivities", () => {
       expect(activities[0]).toEqual({
         type: "COMMIT",
         actorLogin: "alice",
+        actorGithubId: null,
         prNumber: null,
         prAuthorLogin: null,
         sha: "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b",
@@ -109,6 +110,7 @@ describe("mapWebhookToActivities", () => {
       expect(activities[1]).toEqual({
         type: "COMMIT",
         actorLogin: "outsider",
+        actorGithubId: null,
         prNumber: null,
         prAuthorLogin: null,
         sha: "3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d",
@@ -419,6 +421,7 @@ describe("mapWebhookToActivities", () => {
       expect(activities[0]).toEqual({
         type: "PR_OPENED",
         actorLogin: "alice",
+        actorGithubId: null,
         prNumber: 42,
         prAuthorLogin: "alice",
         sha: null,
@@ -439,6 +442,7 @@ describe("mapWebhookToActivities", () => {
       expect(activities[0]).toEqual({
         type: "PR_MERGED",
         actorLogin: "bob",
+        actorGithubId: null,
         prNumber: 42,
         prAuthorLogin: "alice",
         sha: null,
@@ -548,6 +552,7 @@ describe("mapWebhookToActivities", () => {
       expect(activities[0]).toEqual({
         type: "REVIEW",
         actorLogin: "bob",
+        actorGithubId: null,
         prNumber: 42,
         prAuthorLogin: "alice",
         sha: null,
@@ -605,6 +610,7 @@ describe("mapWebhookToActivities", () => {
           {
             type: "REVIEW",
             actorLogin: "bob",
+            actorGithubId: null,
             prNumber: 42,
             prAuthorLogin: "alice",
             sha: null,
@@ -679,6 +685,7 @@ describe("mapWebhookToActivities", () => {
       expect(activity).toEqual({
         type: "COMMIT",
         actorLogin: "alice",
+        actorGithubId: null,
         prNumber: null,
         prAuthorLogin: null,
         sha: "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b",
@@ -743,5 +750,120 @@ describe("mapWebhookToActivities", () => {
     it("doesn't check the payload of an event it doesn't record", () => {
       expect(activitiesFor({ event: "issues", payload: null })).toEqual([]);
     });
+  });
+});
+
+// A login can be renamed and then taken by someone else; GitHub's numeric user
+// id can't (decision 009).
+describe("mapWebhookToActivities actor GitHub id", () => {
+  const BOB = { login: "bob", id: 2002 };
+  const ALICE = { login: "alice", id: 2001 };
+
+  function actorsFor(input: { event: string; payload: unknown }) {
+    return activitiesFor(input).map(({ actorLogin, actorGithubId }) => ({
+      actorLogin,
+      actorGithubId,
+    }));
+  }
+
+  function reviewBy(user: object) {
+    return {
+      ...prReviewPayload,
+      review: { ...prReviewPayload.review, user },
+    };
+  }
+
+  it("keeps the reviewer's id on a review", () => {
+    const actors = actorsFor({
+      event: "pull_request_review",
+      payload: reviewBy(BOB),
+    });
+
+    expect(actors).toEqual([{ actorLogin: "bob", actorGithubId: "2002" }]);
+  });
+
+  it("keeps the author's id on an opened PR", () => {
+    const actors = actorsFor({
+      event: "pull_request",
+      payload: {
+        ...prOpenedPayload,
+        pull_request: { ...prOpenedPayload.pull_request, user: ALICE },
+      },
+    });
+
+    expect(actors).toEqual([{ actorLogin: "alice", actorGithubId: "2001" }]);
+  });
+
+  it("keeps the merger's id, not the author's, on a merged PR", () => {
+    const actors = actorsFor({
+      event: "pull_request",
+      payload: {
+        ...prMergedPayload,
+        pull_request: {
+          ...prMergedPayload.pull_request,
+          user: ALICE,
+          merged_by: BOB,
+        },
+      },
+    });
+
+    expect(actors).toEqual([{ actorLogin: "bob", actorGithubId: "2002" }]);
+  });
+
+  it("gives a commit its author's id when the author pushed it, ignoring case", () => {
+    const payload = createPushPayload({
+      ref: "refs/heads/feature",
+      commits: [createPushCommit()],
+      sender: { login: "Alice", id: 2001 },
+    });
+
+    const actors = actorsFor({ event: "push", payload });
+
+    expect(actors).toEqual([{ actorLogin: "alice", actorGithubId: "2001" }]);
+  });
+
+  // GitHub sends a commit author's login but no id, and the sender's id says
+  // nothing about anyone else.
+  it("leaves the id out of a commit someone else pushed", () => {
+    const payload = createPushPayload({
+      ref: "refs/heads/feature",
+      commits: [createPushCommit()],
+      sender: BOB,
+    });
+
+    const actors = actorsFor({ event: "push", payload });
+
+    expect(actors).toEqual([{ actorLogin: "alice", actorGithubId: null }]);
+  });
+
+  it.each([
+    ["missing", { login: "bob" }],
+    ["null", { login: "bob", id: null }],
+    ["not a number", { login: "bob", id: "2002" }],
+    ["not positive", { login: "bob", id: 0 }],
+  ])("still records a review when the id is %s", (_case, user) => {
+    const actors = actorsFor({
+      event: "pull_request_review",
+      payload: reviewBy(user),
+    });
+
+    expect(actors).toEqual([{ actorLogin: "bob", actorGithubId: null }]);
+  });
+
+  it.each([
+    ["missing", undefined],
+    ["without an id", { login: "alice" }],
+  ])("still records a push whose sender is %s", (_case, sender) => {
+    const payload = {
+      ...createPushPayload({
+        ref: "refs/heads/feature",
+        commits: [createPushCommit()],
+      }),
+      sender,
+    };
+
+    const actors = actorsFor({ event: "push", payload });
+
+    expect(actors).toEqual([{ actorLogin: "alice", actorGithubId: null }]);
   });
 });

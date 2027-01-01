@@ -12,6 +12,7 @@ export function createMember(overrides: Partial<Member> = {}): Member {
   return {
     userId: `user-${id}`,
     githubLogin: `user${id}`,
+    githubId: `${1000 + id}`,
     ...overrides,
   };
 }
@@ -25,6 +26,7 @@ export function createTeamMember(
     userId: `user-${id}`,
     name: `Member ${id}`,
     githubLogin: `user${id}`,
+    githubId: `${1000 + id}`,
     role: "MEMBER",
     ...overrides,
   };
